@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## App architecture
+- Use TanStack Start with React 19, Tailwind v4, and Lovable Cloud; keep secrets in authenticated server functions because this project deploys to Workers, not a Vite SPA.
+- The 3D showcase is built on three.js with the `3d-game` skill. Before any change to its rendering or performance, small fixes included, read that skill when available; subtle rendering regressions need specialized checks.
+- Auth transport lives in src/lib/auth-middleware.ts because Cloud was enabled before scaffolding and generated bearer helpers were absent; each protected handler must verify the user and admin role on the server.
+- Preserve Instagram media as Lovable Assets; all new administrator media uses signed Cloudinary uploads so existing imagery never expires.

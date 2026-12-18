@@ -54,6 +54,25 @@ export type Database = {
         }
         Relationships: []
       }
+      portfolio_media: {
+        Row: {
+          created_at: string
+          public_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          public_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          public_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
