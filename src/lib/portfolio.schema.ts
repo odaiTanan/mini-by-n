@@ -15,7 +15,7 @@ export function optimizedImage(url: string, width = 800): string {
   return url.includes('res.cloudinary.com/') ? url.replace('/image/upload/', `/image/upload/f_auto,q_auto,w_${width}/`) : url;
 }
 export function whatsappUrl(item?: Pick<PortfolioItem,'id'|'title'|'category'>, origin = ''): string {
-  const number = import.meta.env.VITE_WHATSAPP_NUMBER || '201002640975';
+  const number = import.meta.env['VITE_WHATSAPP_NUMBER'] || '201002640975';
   const text = item ? `مرحباً N Bites (mini_by_n)، أرغب بحجز طلب مشابه لـ: ${item.title}\nالتصنيف: ${item.category}\n${origin}/?item=${item.id}` : 'مرحباً N Bites (mini_by_n)، أرغب بتنسيق طلب لمناسبتي. ما التفاصيل المتاحة؟';
   return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 }

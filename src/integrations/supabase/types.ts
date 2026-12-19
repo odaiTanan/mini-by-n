@@ -104,6 +104,13 @@ export type Database = {
         }
         Returns: boolean
       }
+      unlinked_portfolio_media: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          public_id: string
+        }[]
+      }
     }
     Enums: {
       app_role: "admin"

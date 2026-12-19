@@ -3,8 +3,8 @@ import { getRequestHeader, setResponseHeader } from '@tanstack/react-start/serve
 import type { Database } from '@/integrations/supabase/types';
 import { imageSchema, type PortfolioItem, type PortfolioImage } from './portfolio.schema';
 export function publicClient(token?: string) {
-  const key = process.env['SUPABASE_PUBLISHABLE_KEY'] || process.env['SUPABASE_ANON_KEY'] || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  const url = process.env['SUPABASE_URL'] || import.meta.env.VITE_SUPABASE_URL;
+  const key = process.env['SUPABASE_PUBLISHABLE_KEY'] || process.env['SUPABASE_ANON_KEY'] || import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'];
+  const url = process.env['SUPABASE_URL'] || import.meta.env['VITE_SUPABASE_URL'];
   return createClient<Database>(url, key, { auth:{persistSession:false,autoRefreshToken:false}, global:{ ...(token ? {headers:{Authorization:`Bearer ${token}`}} : {}), fetch:(input,init)=>{
     const headers = new Headers(init?.headers);
     if (key.startsWith('sb_') && headers.get('Authorization') === `Bearer ${key}`) headers.delete('Authorization');

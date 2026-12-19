@@ -1,0 +1,3 @@
+create function public.unlinked_portfolio_media() returns table(public_id text, created_at timestamptz) language sql stable security invoker set search_path = public as $$ select m.public_id, m.created_at from public.portfolio_media m where not exists (select 1 from public.portfolio_items p where p.images @> jsonb_build_array(jsonb_build_object('public_id',m.public_id))) order by m.created_at, m.public_id limit 50; $$;
+revoke execute on function public.unlinked_portfolio_media() from public, anon;
+grant execute on function public.unlinked_portfolio_media() to authenticated;
