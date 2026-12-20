@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { itemSchema } from './portfolio.schema';
 import { publicClient, requireAdmin, toItem, signUpload, verifyMedia, destroyMedia } from './portfolio.server';
 export const getPortfolio = createServerFn({method:'GET'}).inputValidator(z.object({category:z.string().optional(),page:z.number().int().min(1).max(10000).default(1)})).handler(async ({data})=>{
@@ -15,9 +16,9 @@ export const getPortfolioItem=createServerFn({method:'GET'}).inputValidator(z.ob
   if(error) throw new Error('تعذر تحميل تفاصيل العمل');
   return row?toItem(row):null;
 });
-export const getAdminStatus=createServerFn({method:'GET'}).handler(async()=>{const {user}=await requireAdmin();return {email:user.email??''};});
-export const createUploadSignature=createServerFn({method:'POST'}).handler(async()=>{const {client,user}=await requireAdmin();return signUpload(client,user.id);});
-export const savePortfolio=createServerFn({method:'POST'}).inputValidator(itemSchema).handler(async({data})=>{
+export const getAdminStatus=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).handler(async()=>{const {user}=await requireAdmin();return {email:user.email??''};});
+export const createUploadSignature=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async()=>{const {client,user}=await requireAdmin();return signUpload(client,user.id);});
+export const savePortfolio=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(itemSchema).handler(async({data})=>{
   const {client}=await requireAdmin();
   const existing=data.id?await client.from('portfolio_items').select('*').eq('id',data.id).single():null;
   if(existing?.error) throw new Error('العمل غير موجود');
@@ -36,7 +37,7 @@ export const savePortfolio=createServerFn({method:'POST'}).inputValidator(itemSc
   }
   return {id:result.data.id,cleanupPending};
 });
-export const deletePortfolio=createServerFn({method:'POST'}).inputValidator(z.object({id:z.string().uuid()})).handler(async({data})=>{
+export const deletePortfolio=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid()})).handler(async({data})=>{
   const {client}=await requireAdmin();
   const row=await client.from('portfolio_items').select('*').eq('id',data.id).single();
   if(row.error) throw new Error('العمل غير موجود');
@@ -45,13 +46,13 @@ export const deletePortfolio=createServerFn({method:'POST'}).inputValidator(z.ob
   if(result.error) throw new Error('تعذر حذف العمل');
   return {success:true};
 });
-export const deleteOrphanMedia=createServerFn({method:'POST'}).inputValidator(z.object({public_id:z.string().min(1).max(200)})).handler(async({data})=>{
+export const deleteOrphanMedia=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(z.object({public_id:z.string().min(1).max(200)})).handler(async({data})=>{
   const {client}=await requireAdmin();
   const linked=await client.from('portfolio_items').select('id').contains('images',[{public_id:data.public_id}]).limit(1);
   if(linked.error||linked.data.length) throw new Error('الصورة مستخدمة في عمل؛ عدّل العمل أولاً');
   await destroyMedia(client,data.public_id);return {success:true};
 });
-export const getOrphanMedia=createServerFn({method:'GET'}).handler(async()=>{
+export const getOrphanMedia=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).handler(async()=>{
   const {client}=await requireAdmin();
   // Bounded batch, excludes linked images in SQL via an invoker RPC.
   const result=await client.rpc('unlinked_portfolio_media');
