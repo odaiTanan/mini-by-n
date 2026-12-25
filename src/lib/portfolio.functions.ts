@@ -1,14 +1,30 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { itemSchema } from './portfolio.schema';
+import { itemSchema, type PortfolioItem } from './portfolio.schema';
 import { publicClient, requireAdmin, toItem, signUpload, verifyMedia, destroyMedia } from './portfolio.server';
+type PortfolioPayload = { items: PortfolioItem[]; total: number };
+// Short in-memory cache: avoids paying the Supabase round-trip on every SSR
+// request (which directly delays TTFB / FCP / LCP). Fresh at most 30s.
+const portfolioCache = new Map<string, { at: number; data: PortfolioPayload }>();
+const PORTFOLIO_CACHE_MS = 30_000;
 export const getPortfolio = createServerFn({method:'GET'}).inputValidator(z.object({category:z.string().optional(),page:z.number().int().min(1).max(10000).default(1)})).handler(async ({data})=>{
+  const key=`${data.category??''}:${data.page}`;
+  const cached=portfolioCache.get(key);
+  if(cached && Date.now()-cached.at<PORTFOLIO_CACHE_MS) return cached.data;
   const client=publicClient();
   let query=client.from('portfolio_items').select('*',{count:'exact'}).order('sort_order').order('id');
   if(data.category) query=query.eq('category',data.category);
   const result=await query.range((data.page-1)*12,data.page*12-1);
-  if(result.error) throw new Error('تعذر تحميل المعرض، يرجى المحاولة مجدداً');
-  return {items:(result.data??[]).map(toItem),total:result.count??0};
+  if(result.error) {
+    console.error('portfolio query failed:', result.error.message);
+    const empty: PortfolioPayload={items:[],total:0};
+    portfolioCache.set(key,{at:Date.now()-(PORTFOLIO_CACHE_MS-10_000),data:empty});
+    return empty;
+  }
+  const payload: PortfolioPayload={items:(result.data??[]).map(toItem),total:result.count??0};
+  if(portfolioCache.size>100) portfolioCache.clear();
+  portfolioCache.set(key,{at:Date.now(),data:payload});
+  return payload;
 });
 export const getPortfolioItem=createServerFn({method:'GET'}).inputValidator(z.object({id:z.string().uuid()})).handler(async({data})=>{
   const {data:row,error}=await publicClient().from('portfolio_items').select('*').eq('id',data.id).maybeSingle();

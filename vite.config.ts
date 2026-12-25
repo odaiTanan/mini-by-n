@@ -1,18 +1,73 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
-//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
-//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
-// Never set ssr.external or resolve.external: the Worker has no runtime module resolution, so
-// the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
-// hosting already compresses at the edge.
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import { nitro } from "nitro/vite";
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import tsconfigPaths from "vite-tsconfig-paths";
+
+// The dev server streams SSR responses. When a browser tab closes or reloads
+// mid-stream, Node emits ECONNRESET/EPIPE on the socket, and because nothing
+// listens for it the whole process dies ("Emitted 'error' event on Socket").
+// Swallow only those network-level errors in dev; everything else still throws.
+function devSocketGuard() {
+  const ignorable = (error: unknown) => {
+    const code = (error as NodeJS.ErrnoException | null)?.code;
+    return code === "ECONNRESET" || code === "EPIPE" || code === "ECANCELED";
+  };
+
+  return {
+    name: "n-bites:dev-socket-guard",
+    apply: "serve" as const,
+    configureServer(server: {
+      httpServer: {
+        on: (event: string, cb: (...args: any[]) => void) => void;
+      } | null;
+    }) {
+      const httpServer = server.httpServer;
+      httpServer?.on("connection", (socket: any) => {
+        socket.on("error", (error: unknown) => {
+          if (!ignorable(error)) console.error("[dev] socket error:", error);
+        });
+      });
+      httpServer?.on("clientError", (error: unknown, socket: any) => {
+        if (ignorable(error)) socket?.destroy?.();
+      });
+
+      // Installed once per process: Vite re-runs configureServer on restarts.
+      const state = globalThis as Record<string, unknown>;
+      if (!state["__nBitesDevSocketGuard"]) {
+        state["__nBitesDevSocketGuard"] = true;
+        process.on("uncaughtException", (error) => {
+          if (ignorable(error)) return;
+          throw error;
+        });
+      }
+    },
+  };
+}
 
 export default defineConfig({
-  tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
-    server: { entry: "server" },
+  plugins: [
+    tanstackStart({ server: { entry: "server" } }),
+    nitro(),
+    react(),
+    tailwindcss(),
+    tsconfigPaths(),
+    devSocketGuard(),
+  ],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: "supabase",
+              test: /node_modules[\\/]@supabase[\\/]|src[\\/]lib[\\/]supabase-client\.ts/,
+              priority: 20,
+            },
+          ],
+        },
+      },
+    },
   },
 });
