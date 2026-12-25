@@ -57,7 +57,10 @@ export async function verifyMedia(client:ReturnType<typeof publicClient>, image:
 export async function destroyMedia(client:ReturnType<typeof publicClient>, publicId:string) {
   if(!publicId) return;
   const tracked=await client.from('portfolio_media').select('public_id').eq('public_id',publicId).maybeSingle();
-  if(!tracked.data || !publicId.startsWith('nbites/')) throw new Error('لا يمكن حذف هذه الصورة');
+  if(!publicId.startsWith('nbites/')) throw new Error('لا يمكن حذف هذه الصورة');
+  if(tracked.error) throw new Error('تعذر قراءة سجل الصورة');
+  // An earlier deletion attempt may already have removed this image and its ledger row.
+  if(!tracked.data) return;
   const {cloud,key,secret}=cloudConfig();
   const params={public_id:publicId,timestamp:String(Math.floor(Date.now()/1000)),invalidate:'true'};
   const body=new URLSearchParams({...params,api_key:key,signature:await signature(params,secret)});
