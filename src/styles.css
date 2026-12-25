@@ -32,7 +32,7 @@
 }
 @layer base {
  * {border-color:var(--border)}
- html {scroll-behavior:smooth;scroll-padding-top:110px}
+ html {scroll-behavior:smooth;scroll-padding-top:110px;overflow-x:clip}
  body {margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-sans);font-size:16px}
  button,a,input,textarea { -webkit-tap-highlight-color:transparent }
  button {cursor:pointer}
